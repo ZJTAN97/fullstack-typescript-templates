@@ -1,0 +1,11 @@
+.page {
+  padding-block: var(--mantine-spacing-xl);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding-block: calc(var(--mantine-spacing-xl) * 3);
+  }
+}
+
+.card {
+  border-color: var(--mantine-primary-color-filled);
+}
