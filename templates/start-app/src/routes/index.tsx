@@ -1,5 +1,5 @@
-import { Container, Paper, Text, Title } from "@mantine/core";
-import { createFileRoute } from "@tanstack/react-router";
+import { Anchor, Container, Paper, Text, Title } from "@mantine/core";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getGreeting } from "../greeting.functions.ts";
 import { GreetingForm } from "../GreetingForm.tsx";
@@ -20,6 +20,9 @@ function HomePage() {
           The greeting comes from a server function.
         </Text>
         <GreetingForm greet={(name) => greetOnServer({ data: { name } })} />
+        <Anchor mt="lg" display="block" renderRoot={(props) => <Link {...props} to="/bookmarks" />}>
+          Bookmarks: a Postgres-backed example
+        </Anchor>
       </Paper>
     </Container>
   );
