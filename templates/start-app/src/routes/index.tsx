@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getGreeting } from "../greeting.functions.ts";
 import { GreetingForm } from "../GreetingForm.tsx";
-import classes from "./index.module.css";
+import classes from "./page.module.css";
 
 export const Route = createFileRoute("/")({
   component: HomePage,

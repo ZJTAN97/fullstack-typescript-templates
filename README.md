@@ -2,9 +2,10 @@
 
 Opinionated, self-contained starter templates for fullstack TypeScript projects.
 
-| Template                          | What it is                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| [`spa-hono`](./templates/spa-hono) | React SPA (Vite, TanStack Router + Query, Mantine) talking to a Hono API via `hc` |
+| Template                             | What it is                                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| [`spa-hono`](./templates/spa-hono)   | React SPA (Vite, TanStack Router + Query, Mantine) talking to a Hono API via `hc` |
+| [`start-app`](./templates/start-app) | Fullstack TanStack Start app: SSR, server functions, Drizzle + Postgres, Mantine  |
 
 ## Start a new project from a template
 
@@ -16,6 +17,9 @@ cd my-app
 pnpm install
 pnpm dev
 ```
+
+Replace `spa-hono` with the template you want. Each template's README lists any further setup
+(such as starting its database).
 
 The copied folder is a complete project: it has its own `pnpm-workspace.yaml` (with the
 dependency catalog) and does not depend on anything else in this repository.

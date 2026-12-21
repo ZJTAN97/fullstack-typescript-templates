@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { createBookmark, getBookmarks, removeBookmark } from "../bookmarks.functions.ts";
 import { Bookmarks, bookmarksQueryOptions } from "../Bookmarks.tsx";
-import classes from "./index.module.css";
+import classes from "./page.module.css";
 
 export const Route = createFileRoute("/bookmarks")({
   loader: ({ context }) =>
