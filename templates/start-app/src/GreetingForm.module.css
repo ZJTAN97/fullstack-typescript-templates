@@ -1,0 +1,8 @@
+.nameInput {
+  flex: 1;
+}
+
+.greeting {
+  font-weight: 600;
+  color: var(--mantine-primary-color-filled);
+}
