@@ -1,0 +1,104 @@
+---
+title: SPA + Hono
+description: A React single-page app and a Hono API in one template, talking through Hono's typed RPC client.
+section: Templates
+order: 20
+---
+
+`spa-hono` is a Vite + React SPA and a Hono API, kept as two packages so the boundary between
+browser and server is explicit. It is the choice for teams that want a separate API or don't
+want to adopt TanStack Start. The example feature is a todo list.
+
+- `web/`: Vite, React, TanStack Router, Query and DB, Mantine with CSS Modules
+- `api/`: Hono, Zod, Drizzle ORM and Postgres
+
+## Copy it out and run it
+
+```sh
+pnpm dlx tiged ZJTAN97/fullstack-typescript-templates/templates/spa-hono my-app
+cd my-app
+pnpm install
+cp api/.env.example api/.env
+docker compose up -d --wait
+pnpm --filter @starter/spa-hono-api db:migrate
+pnpm --filter @starter/spa-hono-api db:seed
+pnpm dev
+```
+
+Open http://localhost:5173. Vite serves the app there and proxies `/api` to the API on
+http://localhost:3001. `pnpm dev` runs both packages' dev servers in parallel; the API restarts
+on change through `node --watch`.
+
+| Variable       | Package | Default                 | Read in              |
+| -------------- | ------- | ----------------------- | -------------------- |
+| `DATABASE_URL` | `api`   | (required)              | `api/src/env.ts`     |
+| `PORT`         | `api`   | `3001`                  | `api/src/env.ts`     |
+| `API_URL`      | `web`   | `http://localhost:3001` | `web/vite.config.ts` |
+
+`api/.env.example` points `DATABASE_URL` at the compose database
+(`postgres://postgres:postgres@localhost:5432/app`). `web/.env.example` only matters if the API
+runs somewhere else in development.
+
+## How it fits together
+
+- `api/src/app.ts`: `createApp(db)` builds the API under `/api` and exports `AppType`.
+  `api/src/todos.ts` holds the todo routes, each validated with `zValidator`.
+- `api/src/server.ts`: `createServer(db, webDist)` adds serving the built `web/dist`, with
+  unknown `/api/*` paths returning 404 and every other path falling back to `index.html`.
+  `api/src/index.ts` starts it.
+- `web/src/api-client.ts`: `createApiClient(fetch)` returns `hc<AppType>`. It is created once in
+  `App.tsx` and passed to routes through router context with the `QueryClient` and the todos
+  collection.
+- `web/src/todos.ts`: the todos collection (`createTodosCollection`), `todoQueryOptions` and
+  the create/update/delete mutation options.
+- `web/src/routes/`: `/` shows the API health, `/todos` is the live, optimistic list, and
+  `/todos/$todoId` edits one todo.
+
+Read [Typed API calls with Hono RPC](/docs/hono-rpc) and
+[Data fetching](/docs/data-fetching) for the patterns behind these files.
+
+## Database
+
+Postgres 18 runs from `compose.yaml` with its data in a Docker volume
+(`docker compose down -v` deletes it). The schema is `api/src/db/schema.ts`.
+
+| Command (from the project folder)                 | What it does                              |
+| ------------------------------------------------- | ----------------------------------------- |
+| `pnpm --filter @starter/spa-hono-api db:generate` | Write a SQL migration for schema changes  |
+| `pnpm --filter @starter/spa-hono-api db:migrate`  | Apply pending migrations                  |
+| `pnpm --filter @starter/spa-hono-api db:seed`     | Insert sample todos if the table is empty |
+
+`db:generate` uses drizzle-kit. `db:migrate` and `db:seed` are plain Node scripts, so the
+production image can run migrations without drizzle-kit. Commit the generated files under
+`api/drizzle/`; tests use the same migrations.
+
+## Tests
+
+`pnpm test` runs the API tests (Hono's `testClient` against PGlite) and the web tests (the whole
+app in browser mode with a stub `fetch`). See [Test seams](/docs/testing).
+
+## Production and Docker
+
+The API has no build step: Node 24 runs its TypeScript directly. `pnpm build` builds `web/dist`.
+To try production locally, run `pnpm build`, then `pnpm --filter @starter/spa-hono-api start`,
+and open http://localhost:3001: one Node process serves the app and the API.
+
+The Dockerfile builds the web app, then uses `pnpm deploy --prod` to copy the API with only its
+production dependencies into a `node:24-alpine` image that runs `node api/src/index.ts` on
+port 3001. The build installs from `pnpm-lock.yaml`, so run `pnpm install` and commit the
+lockfile first.
+
+```sh
+docker build -t spa-hono .
+docker run --rm -e DATABASE_URL=postgres://... spa-hono node api/src/db/migrate.ts
+docker run -p 3001:3001 -e DATABASE_URL=postgres://... spa-hono
+```
+
+Inside a container `localhost` is the container itself; point `DATABASE_URL` at a host it can
+reach (for the compose database on Docker Desktop, `host.docker.internal`).
+
+## Authentication
+
+There is none. `api/src/auth.ts` is a pass-through Hono middleware applied to `/api/todos` in
+`app.ts`, with an `AUTH STUB` comment explaining what to do. Verify sessions or tokens from your
+identity provider there, not in individual routes. `/api/health` stays public.

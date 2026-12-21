@@ -10,9 +10,10 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   return (
     <Container size="md">
-      <Title order={1}>Docs</Title>
+      <Title order={1}>Fullstack TypeScript starter kit</Title>
       <Text mt="sm" c="dimmed">
-        Placeholder content. Pick a page to start.
+        Why the stack was chosen, the conventions every template follows, and a walkthrough of each
+        template.
       </Text>
       {sidebar.map((section) => (
         <div key={section.title}>

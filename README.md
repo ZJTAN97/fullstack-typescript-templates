@@ -7,6 +7,7 @@ Opinionated, self-contained starter templates for fullstack TypeScript projects.
 | [`spa-hono`](./templates/spa-hono)   | React SPA (Vite, TanStack Router + Query, Mantine) talking to a Hono API via `hc` |
 | [`start-app`](./templates/start-app) | Fullstack TanStack Start app: SSR, server functions, Drizzle + Postgres, Mantine  |
 | [`ai-chat`](./templates/ai-chat)     | Streaming AI chat on TanStack Start + TanStack AI, with a Zod-validated tool call |
+| [`docs-site`](./templates/docs-site) | Prerendered docs site: MDX, typed frontmatter, Shiki, client-side search          |
 
 ## Start a new project from a template
 

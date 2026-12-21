@@ -1,0 +1,78 @@
+---
+title: Typed API calls with Hono RPC
+description: How the spa-hono web app calls its API with request and response types inferred from the server.
+section: Conventions
+order: 13
+---
+
+In `spa-hono`, the browser app never calls `fetch` against the API by hand. Every call goes
+through Hono's RPC client, `hc`, typed with the API's own type. Change a route's path, input or
+response and the web app stops compiling where it is affected. There is no code generation step.
+
+## The server exports its type
+
+`api/src/app.ts` builds the app by chaining routes in one expression and exports its type:
+
+```ts
+export function createApp(db: Database) {
+  return new Hono()
+    .basePath("/api")
+    .get("/health", (c) => c.json({ status: "ok" }))
+    .use("/todos/*", auth)
+    .route("/todos", createTodoRoutes(db));
+}
+
+export type AppType = ReturnType<typeof createApp>;
+```
+
+Keep routes chained (`new Hono().get(...).post(...)`): that is how their types accumulate into
+`AppType`. Routes for one resource live in one file (`api/src/todos.ts`) and are mounted with
+`.route(...)`.
+
+## The client imports only the type
+
+`web` depends on `@starter/spa-hono-api` as a workspace package, but only ever with
+`import type`, so no server code reaches the browser bundle:
+
+```ts
+// web/src/api-client.ts
+import type { AppType } from "@starter/spa-hono-api";
+import { hc } from "hono/client";
+
+export function createApiClient(fetch: typeof globalThis.fetch = globalThis.fetch) {
+  return hc<AppType>("/", { fetch });
+}
+```
+
+The `fetch` parameter is the test seam: tests pass a stub instead of running the API. The client
+is created once in `App` and reaches routes through router context as `apiClient`.
+
+## Calling it
+
+```ts
+const todo = await parseResponse(apiClient.api.todos[":id"].$get({ param: { id } }));
+```
+
+- `parseResponse` from `hono/client` returns the typed JSON body and throws on an error status.
+- Derive types from the client instead of writing them by hand:
+  `InferResponseType<typeof apiClient.api.todos.$get>` and `InferRequestType<...>`.
+- Wrap calls in `queryOptions` / `mutationOptions` factories that take the `apiClient`; see
+  [Data fetching](/docs/data-fetching).
+
+## Errors
+
+Handlers return errors as JSON with a matching status, for example
+`c.json({ error: "Todo not found" }, 404)`. Validation failures from `zValidator` return 400
+before the handler runs.
+
+## One origin in development and production
+
+The client calls relative URLs (`/api/...`). In development, Vite proxies `/api` to the API
+(`API_URL`, default `http://localhost:3001`), so there is no CORS setup. In production the Hono
+server serves both the API and the built app from the same origin.
+
+## Testing the contract
+
+API tests use `testClient` from `hono/testing`, which is typed with the same `AppType`. The tests
+call `client.api.todos.$post(...)` exactly like the web app does, in process, so one seam covers
+routing, validation and the RPC contract. See [Test seams](/docs/testing).

@@ -1,0 +1,103 @@
+---
+title: AI chat
+description: A streaming chat app on TanStack Start and TanStack AI, with a tool whose input is validated by Zod.
+section: Templates
+order: 22
+---
+
+`ai-chat` is a TanStack Start app with one chat page. It talks to any OpenAI-compatible Chat
+Completions endpoint (a company gateway, Azure OpenAI, vLLM, Ollama...), streams the reply into a
+Mantine UI, and gives the model one example tool, `convert_temperature`. Chat history lives in the
+browser tab only; there is no database.
+
+## Copy it out and run it
+
+```sh
+pnpm dlx tiged ZJTAN97/fullstack-typescript-templates/templates/ai-chat my-app
+cd my-app
+pnpm install
+cp .env.example .env   # then set AI_BASE_URL, AI_API_KEY and AI_MODEL
+pnpm dev
+```
+
+Open http://localhost:3000 and ask, for example, "What is 100 °C in Fahrenheit?".
+
+| Variable      | Meaning                                                    |
+| ------------- | ---------------------------------------------------------- |
+| `AI_BASE_URL` | Base URL of the endpoint, e.g. `https://api.openai.com/v1` |
+| `AI_API_KEY`  | API key sent to that endpoint                              |
+| `AI_MODEL`    | Model name, e.g. `gpt-4o-mini`                             |
+
+All three are required and validated in `src/env.server.ts`. The adapter is built from them in
+`src/model.server.ts` with `openaiCompatibleText` from `@tanstack/ai-openai/compatible`.
+
+## How a chat request flows
+
+1. `src/Chat.tsx` holds the conversation with `useChat`. The page (`src/routes/index.tsx`) gives
+   it a connection that posts to `/api/chat`.
+2. `src/routes/api.chat.ts` is a server route that passes the request to
+   `handleChat(request, chatModel)` in `src/chat.server.ts`.
+3. `handleChat` checks the body is a valid chat request and rejects `system` or `developer`
+   messages from the client (the server sets the system prompt), then calls `chat(...)` with the
+   server's tools. Tools declared in the request body are ignored.
+4. The reply streams back as server-sent events. When the model calls a tool, TanStack AI checks
+   the input against the tool's Zod schema, runs it, gives the model the result, and the model
+   continues. The UI shows the tool call (a "Tool: convert_temperature" badge with the result)
+   and then the answer.
+
+## Adding a tool
+
+A tool is two files named after it:
+
+- `src/temperature.ts`: the definition, shared by server and UI.
+
+```ts
+export const convertTemperatureTool = toolDefinition({
+  name: "convert_temperature",
+  description: "Convert a temperature between Celsius and Fahrenheit.",
+  inputSchema: z.object({
+    value: z.number().meta({ description: "The temperature to convert" }),
+    unit: z.enum(["celsius", "fahrenheit"]).meta({ description: "The unit of value" }),
+  }),
+  outputSchema: z.object({ celsius: z.number(), fahrenheit: z.number() }),
+});
+```
+
+- `src/temperature.server.ts`: the implementation, `convertTemperatureTool.server(...)`.
+
+Add the implementation to `tools` in `chat.server.ts`, and the definition to `tools` in
+`Chat.tsx` so the UI's tool-call parts are typed. Invalid input never reaches the
+implementation: the model receives the validation error instead. The example needs no network,
+so the demo and the tests work offline.
+
+## Tests
+
+Tests need neither network nor an API key. `fakeText()` from `@tanstack/ai/testing` is a model
+adapter that streams scripted replies and tool calls. The tool is tested directly, the endpoint
+through the fake adapter, and the UI in browser mode against the real endpoint code. See
+[Test seams](/docs/testing).
+
+TanStack AI moves quickly. Its packages ship agent docs for the installed version under
+`node_modules/@tanstack/ai/skills/`; check them before relying on memory.
+
+## Production and Docker
+
+The production setup matches `start-app`: `pnpm build` writes a self-contained `.output/` through
+Nitro (pinned to `3.0.261211-rc`), `pnpm start` runs it on port 3000 (`PORT` to change), and
+`src/validate-env.plugin.ts` makes a server with bad config exit at boot. The image contains only
+`.output/` on `node:24-alpine`. As with every template, build it after `pnpm install` has created
+the lockfile.
+
+```sh
+docker build -t ai-chat .
+docker run -p 3000:3000 -e AI_BASE_URL=https://... -e AI_API_KEY=... -e AI_MODEL=... ai-chat
+```
+
+A model server on your own machine is at `host.docker.internal` from inside the container (on
+Linux, add `--add-host=host.docker.internal:host-gateway`).
+
+## Authentication
+
+There is none. `src/auth.ts` is a pass-through request middleware with an `AUTH STUB` comment,
+attached to `/api/chat` through the route's `server.middleware`. Attach it to every server route
+that needs a user.

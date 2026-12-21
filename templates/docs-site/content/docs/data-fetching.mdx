@@ -1,0 +1,72 @@
+---
+title: Data fetching with TanStack Query
+description: Query options factories, loading in route loaders, and mutations that invalidate what they change.
+section: Conventions
+order: 12
+---
+
+Server data on the page goes through TanStack Query. The same few patterns appear in `spa-hono`
+and `start-app`.
+
+## A `queryOptions` factory per query
+
+Define each query once, as a function that returns `queryOptions(...)`. It takes whatever does
+the fetching as a parameter, so the route loader, the component and the tests all share it:
+
+```ts
+// start-app: src/Bookmarks.tsx
+export function bookmarksQueryOptions(list: BookmarksApi["list"]) {
+  return queryOptions({ queryKey: ["bookmarks"], queryFn: list });
+}
+```
+
+```ts
+// spa-hono: web/src/todos.ts
+export function todoQueryOptions(apiClient: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: ["todos", id],
+    queryFn: () => parseResponse(apiClient.api.todos[":id"].$get({ param: { id } })),
+  });
+}
+```
+
+## Load in the route, read in the component
+
+Routes start loading in their `loader`, so a page renders with its data instead of a spinner.
+Components read the same query with `useSuspenseQuery`.
+
+- `start-app` loads with
+  `context.queryClient.query({ ...bookmarksQueryOptions(getBookmarks), staleTime: "static" })`.
+  The page is rendered on the server with the data, and `@tanstack/react-router-ssr-query` hands
+  the cache to the browser, which doesn't refetch straight after hydration (the router's
+  `QueryClient` has a default `staleTime` of 30 seconds).
+- `spa-hono` loads with `context.queryClient.ensureQueryData(...)`. In the installed
+  `@tanstack/react-query` (5.108) `ensureQueryData` is marked deprecated in favour of
+  `queryClient.query({ ...options, staleTime: "static" })`, the form `start-app` uses. It still
+  works; prefer the `query` form in new code.
+
+## Mutations invalidate what they change
+
+After a successful write, invalidate the queries it affects so they refetch:
+
+- `spa-hono` exports `mutationOptions` factories next to the queries (`createTodoMutationOptions`
+  and friends in `web/src/todos.ts`); their `onSuccess` invalidates `["todos"]`.
+- `start-app` keeps mutations as `useMutation` calls inside the component that owns them
+  (`Bookmarks.tsx`) and invalidates `["bookmarks"]` on success. Extract a `mutationOptions`
+  factory only when a second place needs the same mutation.
+
+## TanStack DB for optimistic lists
+
+`spa-hono`'s todo list uses a TanStack DB collection built on Query
+(`createTodosCollection` in `web/src/todos.ts`). The page reads it with `useLiveQuery`, and
+ticking a checkbox calls `todosCollection.update(...)`: the UI changes immediately, the
+collection's `onUpdate` sends the PATCH through the API client, and a failed request rolls the
+change back (the template shows no error message when that happens).
+
+A collection's mutation handlers (`onUpdate` in the template; `onInsert` and `onDelete` if you
+add them) must finish with `await collection.utils.refetch()`, or the optimistic change reverts
+once the handler returns.
+
+Use a collection when a list needs optimistic updates or client-side live queries. Use plain
+Query options for everything else. `@tanstack/react-db` is a release candidate, pinned exactly
+to `1.0.0-rc.1.10`.

@@ -1,15 +1,45 @@
 ---
 title: Welcome
-description: A placeholder page that shows how this docs site is put together.
+description: What the starter kit is, which templates it has, and how to choose one.
 section: Introduction
 order: 1
 ---
 
-This is placeholder content. Every page is an MDX file in `content/docs`, and the sidebar is built from each page's frontmatter.
+This starter kit is an agreed way to start a fullstack TypeScript project. It is a monorepo of
+four templates. Each one is a complete, self-contained project that you copy out and own: there
+is no shared package to depend on and nothing to keep in sync afterwards.
 
-## What you get
+Every template ships the same baseline:
 
-- Markdown and MDX pages with typed frontmatter
-- Code blocks highlighted at build time
-- A sidebar and previous/next links generated from frontmatter
-- A fully prerendered static site
+- Strict TypeScript 7, typechecked with `tsc` from TypeScript 7 (the native compiler)
+- Zod at every trust boundary, including environment variables
+- Mantine for UI, with CSS Modules as the only way to add custom styles
+- oxlint (type-aware) and oxfmt
+- Vitest with a node project and a browser-mode project (Playwright, Chromium)
+- A multi-stage Dockerfile, a `README.md`, and an `AGENTS.md` for AI coding assistants
+  (`CLAUDE.md` points to it)
+- A clearly marked authentication stub where your identity provider plugs in (except the docs
+  site, which is static)
+
+## The templates
+
+| Template    | What it is                                                                           | Runs as                            |
+| ----------- | ------------------------------------------------------------------------------------ | ---------------------------------- |
+| `spa-hono`  | React SPA (Vite, TanStack Router, Query and DB) and a Hono API, talking through `hc` | One Node process serving app + API |
+| `start-app` | Fullstack TanStack Start app: SSR, server functions, Drizzle and Postgres            | One Node process (Nitro build)     |
+| `ai-chat`   | Streaming chat on TanStack Start and TanStack AI, with a Zod-validated tool call     | One Node process (Nitro build)     |
+| `docs-site` | This site: MDX pages, typed frontmatter, build-time highlighting, client-side search | Static files served by nginx       |
+
+## Which one should I start from?
+
+- **A product with a database and pages that load data**: `start-app`. Server functions keep the
+  client and server in one codebase with types flowing between them, and pages render on the
+  server with their data.
+- **A separate API, or you don't want to adopt TanStack Start**: `spa-hono`. The browser app
+  and the API are two packages with an explicit boundary; the app only reaches the API through
+  Hono's typed client.
+- **An AI feature**: `ai-chat`. It works against any OpenAI-compatible endpoint and shows how to
+  give the model a tool safely.
+- **Documentation or a knowledge base**: `docs-site`.
+
+Next, [Getting started](/docs/getting-started) shows how to copy a template out.

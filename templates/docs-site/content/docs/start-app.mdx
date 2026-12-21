@@ -1,0 +1,118 @@
+---
+title: TanStack Start app
+description: A fullstack TanStack Start app with server-rendered pages, server functions, Drizzle and Postgres.
+section: Templates
+order: 21
+---
+
+`start-app` is one package: a TanStack Start app whose pages render on the server and whose data
+comes from server functions backed by Drizzle and Postgres. There is no separate API. The
+examples are a greeting form (a server function reading an environment variable) and a bookmarks
+page (data loaded through TanStack Query and stored in Postgres).
+
+## Copy it out and run it
+
+```sh
+pnpm dlx tiged ZJTAN97/fullstack-typescript-templates/templates/start-app my-app
+cd my-app
+pnpm install
+cp .env.example .env
+docker compose up -d --wait
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+Open http://localhost:3000; `/bookmarks` is the database-backed example. `pnpm dev` loads `.env`
+automatically.
+
+| Variable       | Default | Read in             |
+| -------------- | ------- | ------------------- |
+| `DATABASE_URL` | (none)  | `src/env.server.ts` |
+| `GREETING`     | `Hello` | `src/env.server.ts` |
+
+## A feature, file by file
+
+The bookmarks feature shows the shape every feature follows:
+
+| File                         | Role                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `src/bookmarks.server.ts`    | Business logic and Drizzle queries: plain functions that take `db`     |
+| `src/bookmarks.functions.ts` | Server functions: validate input with Zod, then call the server module |
+| `src/Bookmarks.tsx`          | The UI, plus the `bookmarksQueryOptions` factory                       |
+| `src/Bookmarks.module.css`   | The component's styles                                                 |
+| `src/Bookmarks.test.tsx`     | Browser-mode test with fake server functions                           |
+| `src/routes/bookmarks.tsx`   | The page: loads the data and passes server functions into the UI       |
+
+A server function only validates and delegates:
+
+```ts
+export const createBookmark = createServerFn({ method: "POST" })
+  .middleware([auth])
+  .validator(newBookmarkSchema)
+  .handler(({ data }) => addBookmark(db, data));
+```
+
+Use `GET` for reads and `POST` for writes. Files ending in `.server.ts` are server-only: import
+them from `*.functions.ts`, other server modules and scripts, never from components or routes
+(`import type` is fine).
+
+Components never import server functions. The route wraps them with `useServerFn` and passes
+them in as props (an `api` object with `list`, `add` and `remove` for `Bookmarks`), which is what
+lets tests render components without a server.
+
+Naming: server module functions describe what happens to the data (`listBookmarks`,
+`addBookmark`, `deleteBookmark`); server functions are the endpoints the client calls
+(`getBookmarks`, `createBookmark`, `removeBookmark`); the component's `api` prop uses short names
+(`list`, `add`, `remove`).
+
+## Data on the page
+
+`src/router.tsx` creates a `QueryClient` per request and connects it to the router with
+`setupRouterSsrQueryIntegration`. The bookmarks route loads with
+`context.queryClient.query({ ...bookmarksQueryOptions(getBookmarks), staleTime: "static" })`,
+so the HTML arrives with the bookmarks in it and the browser reuses the cache. The component reads
+it with `useSuspenseQuery` and runs its mutations with `useMutation`, invalidating
+`["bookmarks"]` on success. More in [Data fetching](/docs/data-fetching).
+
+## Database
+
+Postgres 18 runs from `compose.yaml` with its data in a Docker volume. The schema is
+`src/db/schema.ts`; migrations live in `drizzle/`.
+
+| Command            | What it does                                  |
+| ------------------ | --------------------------------------------- |
+| `pnpm db:generate` | Write a SQL migration for schema changes      |
+| `pnpm db:migrate`  | Apply pending migrations to `DATABASE_URL`    |
+| `pnpm db:seed`     | Insert sample bookmarks if the table is empty |
+
+## Tests
+
+Server modules are tested directly against PGlite with the real migrations; components render in
+browser mode with fake server functions. See [Test seams](/docs/testing).
+
+## Production and Docker
+
+`pnpm build` runs Vite with the Nitro plugin and writes `.output/`. `pnpm start` runs
+`node .output/server/index.mjs`, which needs no `node_modules`; set `PORT` to change the port
+from 3000. Nitro is pinned exactly to the release candidate `3.0.261211-rc`, because its current
+release is an RC.
+
+A Nitro plugin, `src/validate-env.plugin.ts`, imports `src/env.server.ts` when the server boots,
+so a production server with bad config exits at once.
+
+The `node:24-alpine` image runs `.output/server/index.mjs` on port 3000. It also carries the
+source and production dependencies (via `pnpm deploy --prod`) so migrations can run inside it.
+It installs from `pnpm-lock.yaml`, so run `pnpm install` and commit the lockfile first.
+
+```sh
+docker build -t start-app .
+docker run --rm -e DATABASE_URL=postgres://... start-app node src/db/migrate.ts
+docker run -p 3000:3000 -e DATABASE_URL=postgres://... start-app
+```
+
+## Authentication
+
+There is none. `src/auth.ts` is a pass-through server function middleware with an `AUTH STUB`
+comment, attached to the bookmark server functions with `.middleware([auth])` (the greeting stays
+public). Attach it to every server function that needs a user.

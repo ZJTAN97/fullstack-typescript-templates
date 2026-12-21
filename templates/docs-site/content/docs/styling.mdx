@@ -1,0 +1,69 @@
+---
+title: Styling with Mantine and CSS Modules
+description: Mantine components for UI, one theme file, and CSS Modules as the only way to add custom styles.
+section: Conventions
+order: 11
+---
+
+There is exactly one way to style things, so every project reads the same.
+
+## Mantine first
+
+Build UI from Mantine components and their props (`mt="md"`, `c="dimmed"`, `fw={700}`) before
+writing any CSS. Each template has a small theme in `theme.ts` (`web/src/theme.ts` in
+`spa-hono`, `src/theme.ts` elsewhere):
+
+```ts
+import { createTheme } from "@mantine/core";
+
+export const theme = createTheme({
+  primaryColor: "indigo",
+  defaultRadius: "md",
+});
+```
+
+Change colours, radius, fonts and component defaults there to rebrand the whole app. Mantine's
+stylesheet is imported once, as a side effect (`import "@mantine/core/styles.css"`), in `App.tsx`
+in `spa-hono` and in `routes/__root.tsx` in the Start templates.
+
+## CSS Modules for everything else
+
+Custom styles go in a CSS Module next to the component that uses it (`Bookmarks.module.css`
+beside `Bookmarks.tsx`). Import the classes and pass them to `className`:
+
+```tsx
+import classes from "./DocSearch.module.css";
+
+<TextInput className={classes.input} aria-label="Search docs" />;
+```
+
+PostCSS runs `postcss-preset-mantine` and `postcss-simple-vars` (see `postcss.config.cjs`), so
+modules can use Mantine's helpers and breakpoints:
+
+```css
+.input {
+  width: rem(260px);
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    width: rem(160px);
+  }
+}
+```
+
+Useful helpers: `rem()`, `light-dark()`, the breakpoint mixins, and Mantine's CSS variables such
+as `var(--mantine-spacing-xl)` and `var(--mantine-primary-color-filled)`.
+
+## Not allowed
+
+- Inline `style` props
+- Global CSS, apart from Mantine's own stylesheet
+- Any other styling library or a second UI library
+
+## Router links
+
+To render a TanStack Router link with Mantine's look, use `renderRoot` rather than
+`component={Link}`. `renderRoot` keeps the link's `to` and `params` typed:
+
+```tsx
+<Anchor renderRoot={(props) => <Link {...props} to="/bookmarks" />}>Bookmarks</Anchor>
+```

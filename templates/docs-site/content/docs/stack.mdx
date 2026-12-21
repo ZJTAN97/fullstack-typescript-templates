@@ -1,0 +1,70 @@
+---
+title: Why this stack
+description: What each part of the stack is for, and the few places where the kit deviates from the plan.
+section: Introduction
+order: 3
+---
+
+The aim is one consistent set of tools that a new TypeScript engineer can learn once and use in
+every project. Each choice below is the default; the templates show it working with the others.
+
+## Language and runtime
+
+- **TypeScript 7** in strict mode with `noUncheckedIndexedAccess`. TypeScript 7 is the native
+  port of the compiler.
+- **Node 24** runs TypeScript files directly by stripping types. The `spa-hono` API and the
+  database scripts run this way with no build step, which is why the templates only use erasable
+  syntax (no `enum`, `namespace` or constructor parameter properties).
+- **pnpm** with a `catalog:` keeps dependency versions in one place per project.
+
+## Building blocks
+
+- **React** with **Mantine** for components. One UI library with a theme file means projects
+  look consistent and nobody re-builds buttons and modals. Custom styles use **CSS Modules** with
+  Mantine's PostCSS preset; see [Styling](/docs/styling).
+- **Zod** validates everything that crosses a trust boundary and gives you the TypeScript type
+  for free; see [Zod at every boundary](/docs/zod-at-boundaries).
+- **TanStack Router** gives file-based routes whose paths, params and loader data are typed.
+- **TanStack Query** caches server data and keeps it fresh; see
+  [Data fetching](/docs/data-fetching). **TanStack DB** (in `spa-hono`) adds optimistic updates
+  and live queries on top of a Query-backed collection.
+- **TanStack Start** adds server rendering and server functions to TanStack Router, so a
+  fullstack app is one codebase with types flowing from server to client.
+- **Hono** is a small web framework whose typed RPC client (`hc`) gives the SPA typed API calls
+  without code generation; see [Hono RPC](/docs/hono-rpc). It is only used in `spa-hono`; the
+  Start templates use server functions instead.
+- **Drizzle ORM** and **Postgres** for data. Drizzle schemas are TypeScript, queries are typed,
+  and migrations are plain SQL files. Tests run the same migrations against **PGlite**, Postgres
+  compiled to WebAssembly, so they need no database server.
+- **TanStack AI** (in `ai-chat`) streams chat responses and runs tools, with an adapter for any
+  OpenAI-compatible endpoint.
+- **content-collections**, MDX and **Shiki** (in `docs-site`) turn Markdown files into typed data
+  with highlighted code at build time.
+
+## Tooling
+
+- **Vite** builds and serves every template.
+- **Vitest** runs tests. Each template has a `node` project for logic and server code and a
+  `browser` project that renders components in real Chromium through Playwright; see
+  [Test seams](/docs/testing).
+- **oxlint** and **oxfmt** (the oxc toolchain) lint and format. Lint is type-aware (through
+  `oxlint-tsgolint`) with the `correctness` category on, and any warning fails `pnpm lint`.
+
+## Where the kit differs from the plan
+
+The original spec made a few assumptions that turned out differently. The templates follow what
+works today:
+
+- **`tsc`, not `tsgo`.** TypeScript 7 ships its native compiler as the regular `tsc` binary; the
+  separate `@typescript/native-preview` package (`tsgo`) is out of date. Typecheck is
+  `tsc --noEmit`.
+- **Release candidates, pinned exactly.** `@tanstack/react-db` is pinned to `1.0.0-rc.1.10` and
+  `nitro` (which builds the production server for the Start templates) to `3.0.261211-rc`. Their
+  current releases are release candidates, which can break between builds, so neither uses a `^`
+  range. Bump them on purpose and re-check the template.
+- **Each template carries its own catalog copy.** That duplication is what lets a copied-out
+  template install on its own.
+- **Docker images need the lockfile.** Template lockfiles aren't committed in the monorepo, so
+  images are built after copying the template out and running `pnpm install`.
+- **The docs site is served by nginx**, not Node: it is static files, so the image is
+  `nginx-unprivileged` rather than a Node 24 runtime.

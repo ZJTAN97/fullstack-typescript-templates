@@ -1,0 +1,70 @@
+---
+title: Zod at every boundary
+description: Everything that enters the program from outside is parsed with a Zod schema before it is used.
+section: Conventions
+order: 10
+---
+
+A trust boundary is anywhere data enters your code from something you don't control: the
+environment, an HTTP request, a model's tool call, a content file. At each one, parse the data
+with a Zod schema and use the parsed value. Invalid data is rejected at the edge, and the rest of
+the code gets a precise type inferred from the schema instead of `any` or a hand-written
+interface.
+
+## Where each template does it
+
+| Boundary                 | Template    | Where                                                         |
+| ------------------------ | ----------- | ------------------------------------------------------------- |
+| Environment variables    | `spa-hono`  | `api/src/env.ts`, and `web/vite.config.ts` for the Vite proxy |
+| Environment variables    | `start-app` | `src/env.server.ts`                                           |
+| Environment variables    | `ai-chat`   | `src/env.server.ts`                                           |
+| HTTP input               | `spa-hono`  | `zValidator(...)` on every route in `api/src/todos.ts`        |
+| Server function input    | `start-app` | `.validator(schema)` in `src/bookmarks.functions.ts`          |
+| Chat request             | `ai-chat`   | `handleChat` in `src/chat.server.ts`                          |
+| AI tool input and output | `ai-chat`   | `inputSchema` / `outputSchema` in `src/temperature.ts`        |
+| Content frontmatter      | `docs-site` | `src/frontmatter.ts`, applied by `content-collections.ts`     |
+
+## Environment variables
+
+Parse `process.env` once, in one module, and read config only from the exported object:
+
+```ts
+import { z } from "zod";
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(3001),
+  DATABASE_URL: z.url(),
+});
+
+export const env = envSchema.parse(process.env);
+```
+
+A missing or malformed variable throws a `ZodError` that names it. In `spa-hono` the API imports
+`env.ts` when it starts. In the Start templates, a Nitro plugin (`src/validate-env.plugin.ts`)
+imports `env.server.ts` when the production server boots, so a server with bad config exits
+immediately instead of failing on its first request. In `pnpm dev` the error shows on the first
+request that needs the module.
+
+Every template that reads environment variables has a `.env.example` listing them. When you add
+one, add it to the schema and to `.env.example`.
+
+## Request and function input
+
+In `spa-hono`, routes validate params, query strings and bodies with `@hono/zod-validator` and
+read the result with `c.req.valid(...)`. Invalid input gets a 400 before the handler runs, and the
+input types flow into the typed client.
+
+In `start-app`, every server function that takes data has `.validator(zodSchema)`. A schema that
+describes a module's data is exported from the server module (`newBookmarkSchema`), so its type
+is shared by the server function, the business logic and the UI.
+
+## Tool input
+
+In `ai-chat`, a tool's `inputSchema` is a Zod schema. TanStack AI checks the model's arguments
+against it before running the tool; invalid input never reaches your code, and the model receives
+the validation error instead. Don't re-validate inside the tool.
+
+## Content
+
+In `docs-site`, the frontmatter schema is a strict object: a missing, empty, misspelled or
+wrongly typed field fails the build rather than producing a broken page.

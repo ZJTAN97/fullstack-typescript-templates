@@ -1,0 +1,69 @@
+---
+title: Test seams
+description: Where each template's tests plug in, and the rules that keep tests fast and refactor-proof.
+section: Conventions
+order: 14
+---
+
+A seam is the public boundary a test drives: the place where you can observe behaviour without
+reaching inside. Each template has a small number of seams, and its tests use only those.
+
+## Rules
+
+- Test behaviour through the highest seam available, not internal functions or component state.
+  A test should survive a refactor that doesn't change behaviour.
+- `pnpm test` needs no Docker and no network. Database tests use PGlite; AI tests use a scripted
+  fake model.
+- Don't mock modules. Pass collaborators in (a `db`, a `fetch`, a server function, a model
+  adapter) and give tests a fake.
+- Components are tested in a real browser (Vitest browser mode with Playwright's Chromium) and
+  found by accessible role and label, the way a user finds them.
+
+In `start-app`, `ai-chat` and `docs-site`, `vitest.config.ts` has two projects: `node` runs
+`*.test.ts` files and `browser` runs `*.test.tsx` files. `spa-hono` has a project per package,
+`api` (node) and `web` (browser mode), and a root config that runs both.
+
+## Seams per template
+
+### spa-hono
+
+- **API**: `createTestClient()` (`api/src/test-client.ts`) returns Hono's `testClient`, typed with
+  `AppType`, over a fresh PGlite database with the real migrations applied. Assert on status codes
+  and JSON. This one seam covers routing, Zod validation and the RPC contract.
+- **Web**: render `<App apiClient={createApiClient(stubFetch)} initialUrl="/todos" />` in browser
+  mode. The stub `fetch` answers like the API; `fakeTodosApi` in `web/src/todos.test.tsx` is an
+  in-memory version to copy.
+
+### start-app
+
+- **Server modules**: call `*.server.ts` functions directly with `createTestDatabase()`
+  (`src/db/test-database.ts`), a PGlite database with the real migrations. Modules that read
+  `env` need `vi.stubEnv(...)` before a dynamic `import()`.
+- **Components**: render inside `MantineProvider` (and a `QueryClientProvider` when they use
+  Query) and pass fakes in place of server functions, like `fakeBookmarksApi` in
+  `Bookmarks.test.tsx`. Components take server functions as props precisely so this works.
+
+### ai-chat
+
+- **Tools**: call the tool's implementation directly (`temperature.server.test.ts`).
+- **Chat endpoint**: call `handleChat(request, model)` with `fakeText()` from
+  `@tanstack/ai/testing`, which streams scripted replies and tool calls, and assert on the
+  server-sent events (`chat.server.test.ts`).
+- **Chat UI**: render `Chat` in browser mode with a connection whose `fetchClient` calls
+  `handleChat` with the fake model, so the real endpoint code runs in the browser
+  (`Chat.test.tsx`).
+
+### docs-site
+
+- **Frontmatter schema**: invalid frontmatter is rejected (`frontmatter.test.ts`).
+- **Navigation**: the sidebar and previous/next links derived from frontmatter
+  (`navigation.test.ts`).
+- **Search**: the plain-text extraction and ranking (`search.test.ts`), and the search box in
+  browser mode with an injected search function and `onOpen` callback (`DocSearch.test.tsx`).
+
+## Why PGlite
+
+PGlite is Postgres compiled to WebAssembly and runs in the test process. The tests apply the same
+Drizzle migrations that production runs, so a test database has the real schema. The test
+helpers migrate one database per test file and `clone()` it for each test, which is much quicker
+than migrating from scratch every time.

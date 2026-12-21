@@ -16,10 +16,12 @@ import {
   Link,
   Outlet,
   Scripts,
+  useNavigate,
   useParams,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { sidebar } from "../docs.ts";
+import { DocSearch } from "../DocSearch.tsx";
+import { search, sidebar } from "../docs.ts";
 import { Sidebar } from "../Sidebar.tsx";
 import { theme } from "../theme.ts";
 
@@ -54,6 +56,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 function RootLayout() {
   const [opened, { toggle, close }] = useDisclosure();
   const { slug } = useParams({ strict: false });
+  const navigate = useNavigate();
 
   return (
     <AppShell
@@ -62,11 +65,17 @@ function RootLayout() {
       padding="xl"
     >
       <AppShell.Header>
-        <Group h="100%" px="md">
-          <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
-          <Anchor fw={700} c="inherit" renderRoot={(props) => <Link {...props} to="/" />}>
-            Docs
-          </Anchor>
+        <Group h="100%" px="md" justify="space-between">
+          <Group>
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
+            <Anchor fw={700} c="inherit" renderRoot={(props) => <Link {...props} to="/" />}>
+              Docs
+            </Anchor>
+          </Group>
+          <DocSearch
+            search={search}
+            onOpen={(target) => navigate({ to: "/docs/$slug", params: { slug: target } })}
+          />
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="md" onClick={close}>

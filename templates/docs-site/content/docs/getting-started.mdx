@@ -1,0 +1,69 @@
+---
+title: Getting started
+description: Copy a template out of the monorepo and run it as your own project.
+section: Introduction
+order: 2
+---
+
+## Requirements
+
+- Node 24 or newer
+- pnpm 12. Run `corepack enable` once and corepack uses the version pinned in each template's
+  `package.json` (`packageManager`).
+- Docker, for the templates with a database and for building images
+- A Playwright browser for the browser-mode tests, once per machine:
+
+```sh
+pnpm exec playwright install chromium
+```
+
+## Copy a template out
+
+[tiged](https://github.com/tiged/tiged) downloads one folder of a GitHub repository without its
+history. Pick a template name (`spa-hono`, `start-app`, `ai-chat` or `docs-site`):
+
+```sh
+pnpm dlx tiged ZJTAN97/fullstack-typescript-templates/templates/start-app my-app
+cd my-app
+pnpm install
+pnpm dev
+```
+
+Each template's README lists any further setup, such as copying `.env.example` to `.env` or
+starting the database. The walkthroughs in the **Templates** section of these docs cover the same
+steps.
+
+## What you get
+
+The copied folder is a complete project and does not depend on anything else in the monorepo:
+
+- Its own `pnpm-workspace.yaml`, holding a copy of the dependency `catalog:` for the packages it
+  uses. Dependencies in `package.json` say `"catalog:"` and get their version from there.
+- `allowBuilds: { esbuild: false }` in the same file. pnpm 12 refuses to install packages whose
+  install scripts haven't been approved or denied. esbuild's script is deliberately denied; the
+  tools that pull it in (drizzle-kit, content-collections) work without it.
+- No lockfile. Your first `pnpm install` creates `pnpm-lock.yaml`: commit it. The Dockerfiles
+  install with `--frozen-lockfile`, so `docker build` only works once the lockfile exists.
+
+## Checks every template runs
+
+Run these from the project folder. They all must pass before a change is finished; lint warnings
+count as failures.
+
+| Command          | What it does                                        |
+| ---------------- | --------------------------------------------------- |
+| `pnpm lint`      | oxlint with type-aware rules                        |
+| `pnpm format`    | oxfmt (`pnpm format:check` only checks)             |
+| `pnpm typecheck` | `tsc` from TypeScript 7                             |
+| `pnpm test`      | Vitest, node and browser mode; no Docker or network |
+| `pnpm build`     | The production build                                |
+
+## Working on the kit itself
+
+The monorepo exists only to maintain the templates. Install and run everything from its root
+(`pnpm lint`, `pnpm test`, and so on fan out to every template). Don't run `pnpm` from inside a
+template folder there: pnpm treats the template as a separate workspace and installs a second
+copy of its dependencies.
+
+Shared versions live in the root `pnpm-workspace.yaml` catalog, and each template repeats the
+entries it uses. When you bump a version, update both.

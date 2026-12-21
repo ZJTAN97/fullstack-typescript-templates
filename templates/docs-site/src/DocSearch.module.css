@@ -1,0 +1,15 @@
+.input {
+  width: rem(260px);
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    width: rem(160px);
+  }
+}
+
+.excerpt {
+  color: var(--mantine-color-dimmed);
+
+  [data-combobox-selected] & {
+    color: inherit;
+  }
+}

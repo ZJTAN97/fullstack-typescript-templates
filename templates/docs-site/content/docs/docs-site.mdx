@@ -1,0 +1,105 @@
+---
+title: Docs site
+description: This site. MDX pages with typed frontmatter, build-time highlighting, client-side search, prerendered to static files.
+section: Templates
+order: 23
+---
+
+`docs-site` is the template behind these pages: a TanStack Start site prerendered to static
+files. Pages are MDX files managed by content-collections, the sidebar is generated from their
+frontmatter, code is highlighted at build time, and search runs in the browser. There is no
+server, database, environment variable or authentication.
+
+## Copy it out and run it
+
+```sh
+pnpm dlx tiged ZJTAN97/fullstack-typescript-templates/templates/docs-site my-docs
+cd my-docs
+pnpm install
+pnpm dev
+```
+
+Open http://localhost:3000. Then replace the pages in `content/docs/` with your own.
+
+## Writing a page
+
+Every page is an MDX file in `content/docs/` (one flat folder). The file name is the URL:
+`content/docs/getting-started.mdx` becomes `/docs/getting-started`. Each page starts with
+frontmatter:
+
+```yaml
+---
+title: Getting started
+description: Copy a template out of the monorepo and run it as your own project.
+section: Introduction
+order: 2
+---
+```
+
+| Field         | Meaning                                                       |
+| ------------- | ------------------------------------------------------------- |
+| `title`       | Page heading, sidebar label and browser title                 |
+| `description` | Shown under the heading and used as the meta description      |
+| `section`     | Sidebar group the page belongs to                             |
+| `order`       | Integer position; sections appear where their first page does |
+
+The schema is `src/frontmatter.ts`. It is strict: a missing, empty, misspelled or wrongly typed
+field fails the build. To add a field, add it there and to `src/frontmatter.test.ts`.
+
+Pages are MDX with GitHub-flavoured Markdown (tables, task lists, strikethrough), so they can
+also use the components passed in `src/DocContent.tsx`. There is one, `Callout`:
+
+<Callout title="Tip">This box is a `Callout`, rendered as a Mantine `Alert`.</Callout>
+
+Code blocks are highlighted by Shiki when the site is built (theme `github-light`), so no
+highlighter ships to the browser.
+
+## How it fits together
+
+- `content-collections.ts` validates each page's frontmatter, compiles the MDX (with
+  `remark-gfm` and Shiki) and adds `slug` and a plain-text `searchText` for search.
+  `.content-collections/` holds the generated output and is not committed; `pnpm typecheck`
+  generates it before running `tsc`.
+- `src/navigation.ts` derives the sidebar from frontmatter (`buildSidebar`: sorted by `order`,
+  then title, grouped by `section`) and the previous/next links (`pageNeighbours`).
+- `src/docs.ts` connects the generated pages to the routes: `sidebar`, `findDoc(slug)` and
+  `search(query)`.
+- `src/routes/__root.tsx` is the layout: header with search, sidebar, content.
+  `src/routes/docs.$slug.tsx` renders one page.
+
+## Search
+
+Search runs entirely in the browser; there is no search server or external service. At build
+time, `toSearchText` in `src/search.ts` turns each page's MDX into plain text. In the browser,
+`searchDocs` matches pages where every word of the query starts a word on the page (ignoring
+case, so "doc" finds "Dockerfile"), ranks title matches above section and description matches,
+and those above body text, and shows a few words of context around the first match. Code is
+indexed exactly as written. `src/DocSearch.tsx` is the search box in the header (a
+Mantine `Combobox`): type, then click a result or press Enter for the top one.
+
+It is a simple prefix match with no stemming or typo tolerance, which is plenty for a few dozen
+pages. If your docs grow large, swap the body of `searchDocs` for a search library; the
+component only needs a `search(query)` function.
+
+## Tests
+
+Node tests cover the frontmatter schema, the sidebar derivation and the search logic. The search
+box is tested in browser mode with an injected search function. See [Test seams](/docs/testing).
+
+## Build and deploy
+
+`pnpm build` prerenders every page to static HTML in `dist/client`. Pages are found by following
+links from `/`; the sidebar links every page, so every page is prerendered. Once loaded, the site
+navigates in the browser without a server.
+
+Serve `dist/client` with any static web server, or use the Dockerfile: it builds the site in a
+Node 24 stage and copies `dist/client` into an `nginx-unprivileged` image that listens on
+port 3000. The build stage installs from `pnpm-lock.yaml`, so run `pnpm install` and commit the
+lockfile first.
+
+```sh
+docker build -t docs-site .
+docker run -p 3000:3000 docs-site
+```
+
+Unknown URLs get nginx's plain 404 page.
