@@ -5,11 +5,16 @@ packages:
   - templates/spa-hono/*
 
 catalog:
+  "@content-collections/cli": ^0.1.10
+  "@content-collections/core": ^0.15.5
+  "@content-collections/mdx": ^0.2.2
+  "@content-collections/vite": ^0.3.2
   "@electric-sql/pglite": ^0.6.3
   "@hono/node-server": ^2.1.13
   "@hono/zod-validator": ^0.9.1
   "@mantine/core": ^9.9.1
   "@mantine/hooks": ^9.9.1
+  "@shikijs/rehype": ^4.6.1
   "@tanstack/ai": ^1.15.0
   "@tanstack/ai-openai": ^1.5.0
   "@tanstack/ai-react": ^1.5.0

@@ -1,0 +1,24 @@
+---
+title: Frontmatter
+description: The fields every page must declare.
+section: Writing pages
+order: 10
+---
+
+Every page starts with a frontmatter block. The build fails if a field is missing, empty, misspelled or of the wrong type.
+
+```yaml
+---
+title: Frontmatter
+description: The fields every page must declare.
+section: Writing pages
+order: 10
+---
+```
+
+| Field         | Meaning                                                       |
+| ------------- | ------------------------------------------------------------- |
+| `title`       | Page heading and sidebar label                                |
+| `description` | Shown under the heading and used as the meta description      |
+| `section`     | Sidebar group the page belongs to                             |
+| `order`       | Integer position; sections appear where their first page does |
