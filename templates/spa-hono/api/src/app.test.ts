@@ -1,10 +1,9 @@
-import { testClient } from "hono/testing";
 import { describe, expect, it } from "vitest";
-import { app } from "./app.ts";
+import { createTestClient } from "./test-client.ts";
 
 describe("GET /api/health", () => {
   it("reports the API as healthy", async () => {
-    const client = testClient(app);
+    const client = await createTestClient();
 
     const res = await client.api.health.$get();
 

@@ -1,0 +1,12 @@
+.page {
+  padding-block: var(--mantine-spacing-xl);
+}
+
+.titleInput {
+  flex: 1;
+}
+
+.completed {
+  text-decoration: line-through;
+  color: var(--mantine-color-dimmed);
+}
