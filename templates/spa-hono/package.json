@@ -16,5 +16,6 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "packageManager": "pnpm@12.23.0"
 }
