@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.vitest/
+
+# Templates are their own pnpm workspaces once copied out; in this repo, install from the root.
+templates/*/pnpm-lock.yaml

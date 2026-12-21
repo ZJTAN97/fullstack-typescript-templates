@@ -1,0 +1,20 @@
+{
+  "name": "@starter/spa-hono",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --recursive --parallel run dev",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "typecheck": "pnpm --recursive run typecheck",
+    "test": "vitest run",
+    "build": "pnpm --recursive run build"
+  },
+  "devDependencies": {
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

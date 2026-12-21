@@ -1,0 +1,16 @@
+{
+  "name": "@starter/root",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "pnpm --filter \"./templates/*\" run lint",
+    "format:check": "pnpm --filter \"./templates/*\" run format:check",
+    "typecheck": "pnpm --filter \"./templates/*\" run typecheck",
+    "test": "pnpm --filter \"./templates/*\" run test",
+    "build": "pnpm --filter \"./templates/*\" run build"
+  }
+}
