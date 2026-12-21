@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.output
+**/.env
+**/.env.*
+!**/.env.example
+**/.tanstack
+**/.vitest
+Dockerfile
+.dockerignore

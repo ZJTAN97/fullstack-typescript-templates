@@ -20,13 +20,23 @@ const userMessage = {
   forwardedProps: {},
 };
 
-function textDeltas(sse: string) {
+function sseEvents(sse: string) {
   return sse
     .split("\n")
     .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)))
+    .map((line) => JSON.parse(line.slice("data: ".length)));
+}
+
+function textDeltas(sse: string) {
+  return sseEvents(sse)
     .filter((event) => event.type === "TEXT_MESSAGE_CONTENT")
     .map((event) => event.delta as string);
+}
+
+function toolResults(sse: string) {
+  return sseEvents(sse)
+    .filter((event) => event.type === "TOOL_CALL_RESULT")
+    .map((event) => JSON.parse(event.content));
 }
 
 describe("chat endpoint", () => {
@@ -40,6 +50,40 @@ describe("chat endpoint", () => {
     const deltas = textDeltas(await response.text());
     expect(deltas.length).toBeGreaterThan(1);
     expect(deltas.join("")).toBe("Hello there, Ada!");
+  });
+
+  it("runs the temperature tool the model calls and streams the final reply", async () => {
+    const model = fakeText();
+    model.setResponses([
+      { toolCalls: [{ name: "convert_temperature", input: { value: 100, unit: "celsius" } }] },
+      { text: "100 °C is 212 °F." },
+    ]);
+
+    const response = await handleChat(chatRequest(userMessage), model);
+    const sse = await response.text();
+
+    expect(toolResults(sse)).toEqual([{ celsius: 100, fahrenheit: 212 }]);
+    expect(textDeltas(sse).join("")).toBe("100 °C is 212 °F.");
+  });
+
+  it("tells the model when it calls the temperature tool with invalid input", async () => {
+    const model = fakeText();
+    let toolResultSeenByModel: unknown;
+    model.setResponses([
+      { toolCalls: [{ name: "convert_temperature", input: { value: "hot", unit: "kelvin" } }] },
+      ({ request }) => {
+        toolResultSeenByModel = request.messages.at(-1);
+        return { text: "Sorry, I could not convert that." };
+      },
+    ]);
+
+    const response = await handleChat(chatRequest(userMessage), model);
+    await response.text();
+
+    expect(toolResultSeenByModel).toMatchObject({
+      role: "tool",
+      content: expect.stringContaining("Input validation failed for tool convert_temperature"),
+    });
   });
 
   it("rejects a body that is not a chat request", async () => {

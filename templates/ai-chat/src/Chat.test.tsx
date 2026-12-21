@@ -39,6 +39,34 @@ describe("chat", () => {
     await expect.element(messageInput).toHaveValue("");
   });
 
+  it("shows the result of the temperature tool the model calls", async () => {
+    const model = fakeText({ tokensPerSecond: 200 });
+    model.setResponses([
+      { toolCalls: [{ name: "convert_temperature", input: { value: 100, unit: "celsius" } }] },
+      { text: "That is boiling point." },
+    ]);
+    const { screen, send } = await renderChat(model);
+
+    await send("What is 100 °C in Fahrenheit?");
+
+    await expect.element(screen.getByText("100 °C = 212 °F")).toBeVisible();
+    await expect.element(screen.getByText("That is boiling point.")).toBeVisible();
+  });
+
+  it("shows when the temperature tool rejects the model's input", async () => {
+    const model = fakeText({ tokensPerSecond: 200 });
+    model.setResponses([
+      { toolCalls: [{ name: "convert_temperature", input: { value: "hot", unit: "celsius" } }] },
+      { text: "I could not convert that." },
+    ]);
+    const { screen, send } = await renderChat(model);
+
+    await send("How hot is hot?");
+
+    await expect.element(screen.getByText("Temperature conversion failed")).toBeVisible();
+    await expect.element(screen.getByText("I could not convert that.")).toBeVisible();
+  });
+
   it("shows the error when the model fails", async () => {
     const model = fakeText();
     model.setResponses([{ error: "The model is unavailable" }]);

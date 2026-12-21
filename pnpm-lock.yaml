@@ -356,6 +356,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.2(playwright@1.66.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sugarss@5.0.2(postcss@8.5.35))(tsx@4.23.16))(vitest@5.1.2)
+      nitro:
+        specifier: 'catalog:'
+        version: 3.0.261211-rc
       oxfmt:
         specifier: 'catalog:'
         version: 0.83.0

@@ -1,6 +1,7 @@
 import { chat, chatParamsFromRequest, toServerSentEventsResponse } from "@tanstack/ai";
 import type { AnyTextAdapter } from "@tanstack/ai";
 import { z } from "zod";
+import { convertTemperature } from "./temperature.server.ts";
 
 const clientMessagesSchema = z.array(
   z.looseObject({ role: z.enum(["user", "assistant", "tool", "reasoning", "activity"]) }),
@@ -26,6 +27,7 @@ export async function handleChat(request: Request, adapter: AnyTextAdapter) {
     messages: params.messages,
     threadId: params.threadId,
     systemPrompts: ["You are a helpful assistant."],
+    tools: [convertTemperature],
     abortController,
   });
 
