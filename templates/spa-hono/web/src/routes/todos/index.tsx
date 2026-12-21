@@ -1,24 +1,31 @@
-import { Button, Container, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  Button,
+  Checkbox,
+  Container,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { useLiveQuery } from "@tanstack/react-db";
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import {
-  createTodoMutationOptions,
-  deleteTodoMutationOptions,
-  todosQueryOptions,
-  type Todo,
-} from "../../todos.ts";
+import { createTodoMutationOptions, deleteTodoMutationOptions, type Todo } from "../../todos.ts";
 import classes from "./todos.module.css";
 
 export const Route = createFileRoute("/todos/")({
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(todosQueryOptions(context.apiClient)),
+  loader: ({ context }) => context.todosCollection.preload(),
   component: TodosPage,
 });
 
 function TodosPage() {
-  const { apiClient } = Route.useRouteContext();
-  const { data: todos } = useSuspenseQuery(todosQueryOptions(apiClient));
+  const { todosCollection } = Route.useRouteContext();
+  const { data: todos } = useLiveQuery({
+    query: (q) => q.from({ todo: todosCollection }).orderBy(({ todo }) => todo.id),
+  });
 
   return (
     <Container size="sm" className={classes.page}>
@@ -34,13 +41,26 @@ function TodosPage() {
 }
 
 function TodoRow({ todo }: { todo: Todo }) {
-  const { apiClient } = Route.useRouteContext();
+  const { apiClient, todosCollection } = Route.useRouteContext();
   const deleteTodo = useMutation(deleteTodoMutationOptions(apiClient));
+
+  function toggleCompleted() {
+    todosCollection.update(todo.id, (draft) => {
+      draft.completed = !draft.completed;
+    });
+  }
 
   return (
     <Paper withBorder p="sm">
       <Group justify="space-between">
-        <Text className={todo.completed ? classes.completed : undefined}>{todo.title}</Text>
+        <Group gap="sm">
+          <Checkbox
+            checked={todo.completed}
+            onChange={toggleCompleted}
+            aria-label={`Complete ${todo.title}`}
+          />
+          <Text className={todo.completed ? classes.completed : undefined}>{todo.title}</Text>
+        </Group>
         <Group gap="xs">
           <Button
             renderRoot={(props) => (

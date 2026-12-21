@@ -32,6 +32,28 @@ function fakeTodosApi(initialTodos: Todo[]): typeof fetch {
   };
 }
 
+function rejectUpdates(fetchTodos: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    if (new Request(input, init).method === "PATCH") {
+      return new Response("Internal Server Error", { status: 500 });
+    }
+    return fetchTodos(input, init);
+  };
+}
+
+function holdUpdates(fetchTodos: typeof fetch) {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const { promise: updated, resolve: markUpdated } = Promise.withResolvers<void>();
+  const heldFetch: typeof fetch = async (input, init) => {
+    if (new Request(input, init).method !== "PATCH") return fetchTodos(input, init);
+    await released;
+    const response = await fetchTodos(input, init);
+    markUpdated();
+    return response;
+  };
+  return { fetch: heldFetch, release, updated };
+}
+
 function renderTodosApp(initialUrl: string, initialTodos: Todo[]) {
   const apiClient = createApiClient(fakeTodosApi(initialTodos));
   return render(<App apiClient={apiClient} initialUrl={initialUrl} />);
@@ -81,5 +103,33 @@ describe("todos pages", () => {
     await expect.element(screen.getByRole("heading", { name: "Todos" })).toBeVisible();
     await expect.element(screen.getByText("Buy oat milk")).toBeVisible();
     await expect.element(screen.getByText("Buy milk")).not.toBeInTheDocument();
+  });
+
+  it("shows a toggled todo as completed straight away and keeps it once the server confirms", async () => {
+    const api = holdUpdates(fakeTodosApi([{ id: 1, title: "Buy milk", completed: false }]));
+    const screen = await render(<App apiClient={createApiClient(api.fetch)} initialUrl="/todos" />);
+    const checkbox = screen.getByRole("checkbox", { name: "Complete Buy milk" });
+
+    await checkbox.click();
+    await expect.element(checkbox).toBeChecked();
+
+    api.release();
+    await api.updated;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.element(checkbox).toBeChecked();
+  });
+
+  it("rolls a toggled todo back when the server rejects the change", async () => {
+    const api = holdUpdates(
+      rejectUpdates(fakeTodosApi([{ id: 1, title: "Buy milk", completed: false }])),
+    );
+    const screen = await render(<App apiClient={createApiClient(api.fetch)} initialUrl="/todos" />);
+    const checkbox = screen.getByRole("checkbox", { name: "Complete Buy milk" });
+
+    await checkbox.click();
+    await expect.element(checkbox).toBeChecked();
+
+    api.release();
+    await expect.element(checkbox).not.toBeChecked();
   });
 });
